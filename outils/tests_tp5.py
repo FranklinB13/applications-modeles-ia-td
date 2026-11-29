@@ -1,4 +1,4 @@
-"""Tests automatiques du TD 5 (graphes et apprentissage par renforcement)."""
+"""Tests automatiques du TD 5 (mini-TP Python et PyTorch, graphes, apprentissage par renforcement)."""
 from __future__ import annotations
 
 import numpy as np
@@ -189,3 +189,218 @@ def tests_cibles(cibles_dqn):
 
     return [("valeurs sur un exemple", valeurs), ("une cible par transition", forme),
             ("transitions terminales", terminal), ("pas de gradient dans la cible", sans_gradient)]
+
+
+# ================================================================ MINI-TP : PYTHON ET PYTORCH
+# ---------------------------------------------------------------- Mini-TP, TODO 1
+def tests_formes(formes):
+    images = np.zeros((1797, 8, 8))
+    attendus = {
+        "a": (images[0].shape, "images[0] : on prend la première image, il reste ses deux axes (8, 8)"),
+        "b": (images.reshape(len(images), -1).shape, "reshape(len(images), -1) : un vecteur de 8 x 8 = 64 valeurs par image"),
+        "c": (images.mean(axis=0).shape, "mean(axis=0) : l'axe des images disparaît, il reste une image moyenne"),
+        "d": (images.mean(axis=(1, 2)).shape, "mean(axis=(1, 2)) : les deux axes des pixels disparaissent, il reste une valeur par image"),
+        "e": (images[:, None].shape, "images[:, None] : None insère un axe de taille 1 à cette place (le canal d'une image en niveaux de gris)"),
+    }
+
+    def une(cle):
+        def test():
+            donne = formes().get(cle)
+            assert donne is not None, f"la réponse {cle}. manque dans le dictionnaire"
+            assert tuple(donne) == attendus[cle][0], f"{tuple(donne)} n'est pas la bonne forme. Indice : {attendus[cle][1]}"
+        return test
+
+    return [(f"forme {c}.", une(c)) for c in "abcde"]
+
+
+# ---------------------------------------------------------------- Mini-TP, TODO 2
+def tests_normaliser(normaliser):
+    X_train = np.array([[0., 1., 5.], [0., 3., 5.], [0., 5., 5.], [0., 7., 5.]])
+    X = np.array([[0., 4., 5.], [2., 10., 1.]])
+
+    def forme():
+        Z = normaliser(X_train, X)
+        assert np.shape(Z) == (2, 3), f"forme attendue (2, 3) : autant de lignes que X, obtenue {np.shape(Z)}"
+
+    def statistiques_entrainement():
+        Z = np.asarray(normaliser(X_train, X_train))
+        assert abs(Z[:, 1].mean()) < 1e-6 and abs(Z[:, 1].std() - 1) < 1e-6, \
+            "après normalisation, chaque colonne de l'entraînement doit avoir une moyenne 0 et un écart-type 1 (axis=0)"
+
+    def pas_de_fuite():
+        Z = np.asarray(normaliser(X_train, X))
+        attendu = (10 - 4) / np.sqrt(5)
+        assert abs(Z[1, 1] - attendu) < 1e-6, \
+            ("moyenne et écart-type se calculent sur X_train seul, puis s'appliquent à X : "
+             f"attendu {attendu:.3f} pour X[1, 1], obtenu {Z[1, 1]:.3f}")
+
+    def colonne_constante():
+        Z = np.asarray(normaliser(X_train, X))
+        assert np.isfinite(Z).all(), ("une colonne constante dans l'entraînement a un écart-type nul : "
+                                      "remplacez cet écart-type par 1 pour ne pas diviser par zéro")
+        assert abs(Z[1, 0] - 2) < 1e-6 and abs(Z[1, 2] + 4) < 1e-6, \
+            "pour une colonne constante, le résultat doit être X - moyenne (écart-type remplacé par 1)"
+
+    def entree_intacte():
+        copie = X.copy()
+        normaliser(X_train, X)
+        assert np.array_equal(X, copie), "la fonction ne doit pas modifier X"
+
+    return [("forme", forme), ("moyenne 0 et écart-type 1 sur l'entraînement", statistiques_entrainement),
+            ("statistiques de l'entraînement seulement", pas_de_fuite), ("colonne constante", colonne_constante),
+            ("l'entrée n'est pas modifiée", entree_intacte)]
+
+
+# ---------------------------------------------------------------- Mini-TP, TODO 3
+def tests_classifieur(Classifieur):
+    def forme():
+        torch.manual_seed(0)
+        y = Classifieur()(torch.randn(7, 64))
+        assert tuple(y.shape) == (7, 10), f"forme attendue (7 images, 10 scores), obtenue {tuple(y.shape)}"
+
+    def parametres():
+        n = sum(p.numel() for p in Classifieur().parameters())
+        assert n == 64 * 32 + 32 + 32 * 10 + 10, \
+            f"64 -> 32 -> 10 donne 2410 paramètres (poids et biais), obtenu {n}"
+
+    def non_lineaire():
+        torch.manual_seed(0)
+        m = Classifieur()
+        a, b, z = torch.randn(5, 64) * 3, torch.randn(5, 64) * 3, torch.zeros(5, 64)
+        with torch.no_grad():
+            ecart = (m(a + b) - (m(a) + m(b) - m(z))).abs().max().item()
+        assert ecart > 1e-3, "sans ReLU entre les deux couches, deux couches linéaires n'en font qu'une : ajoutez nn.ReLU()"
+
+    return [("forme de la sortie", forme), ("nombre de paramètres", parametres), ("une non-linéarité", non_lineaire)]
+
+
+def _petit_probleme():
+    g = torch.Generator().manual_seed(0)
+    x = torch.randn(64, 2, generator=g)
+    y = (x[:, 0] + x[:, 1] > 0).long()
+    return torch.utils.data.TensorDataset(x, y)
+
+
+# ---------------------------------------------------------------- Mini-TP, TODO 4
+def tests_une_epoque(une_epoque):
+    critere = nn.CrossEntropyLoss()
+
+    def la_perte_baisse():
+        torch.manual_seed(0)
+        m = nn.Linear(2, 2)
+        opt = torch.optim.SGD(m.parameters(), lr=0.5)
+        chargeur = torch.utils.data.DataLoader(_petit_probleme(), batch_size=16)
+        pertes = [une_epoque(m, chargeur, critere, opt) for _ in range(15)]
+        assert isinstance(pertes[0], float), \
+            f"la fonction doit renvoyer un nombre Python (pensez à .item()), obtenu {type(pertes[0]).__name__}"
+        assert pertes[-1] < 0.5 * pertes[0], \
+            f"la perte devrait baisser nettement en 15 époques : {pertes[0]:.3f} puis {pertes[-1]:.3f}"
+
+    def perte_moyenne():
+        torch.manual_seed(0)
+        m = nn.Linear(2, 2)
+        opt = torch.optim.SGD(m.parameters(), lr=0.0)   # lr nul : les poids ne bougent pas
+        chargeur = torch.utils.data.DataLoader(_petit_probleme(), batch_size=16)
+        with torch.no_grad():
+            attendu = float(np.mean([critere(m(x), y).item() for x, y in chargeur]))
+        obtenu = une_epoque(m, chargeur, critere, opt)
+        assert abs(obtenu - attendu) < 1e-5, \
+            f"la fonction doit renvoyer la moyenne des pertes des lots : attendu {attendu:.4f}, obtenu {obtenu:.4f}"
+
+    def mode_entrainement():
+        m = nn.Sequential(nn.Linear(2, 2), nn.Dropout(0.5))
+        m.eval()
+        une_epoque(m, torch.utils.data.DataLoader(_petit_probleme(), batch_size=16), critere,
+                   torch.optim.SGD(m.parameters(), lr=0.1))
+        assert m.training, "commencez par modele.train() : le modèle a pu être laissé en mode évaluation"
+
+    def gradients_remis_a_zero():
+        donnees = _petit_probleme()
+        chargeur = torch.utils.data.DataLoader(donnees, batch_size=64)   # un seul lot par époque
+        torch.manual_seed(0)
+        m = nn.Linear(2, 2)
+        reference = nn.Linear(2, 2)
+        reference.load_state_dict(m.state_dict())
+        opt, opt_ref = torch.optim.SGD(m.parameters(), lr=0.1), torch.optim.SGD(reference.parameters(), lr=0.1)
+        for _ in range(3):
+            une_epoque(m, chargeur, critere, opt)
+            for x, y in chargeur:
+                opt_ref.zero_grad()
+                critere(reference(x), y).backward()
+                opt_ref.step()
+        assert torch.allclose(m.weight, reference.weight, atol=1e-6), \
+            ("les poids ne correspondent pas à une descente de gradient correcte : appelez "
+             "optimiseur.zero_grad() à chaque lot, sinon les gradients s'additionnent d'un lot à l'autre")
+
+    return [("la perte baisse", la_perte_baisse), ("renvoie la perte moyenne", perte_moyenne),
+            ("mode entraînement", mode_entrainement), ("gradients remis à zéro", gradients_remis_a_zero)]
+
+
+# ---------------------------------------------------------------- Mini-TP, TODO 5
+class _Espion(nn.Module):
+    """Renvoie l'entrée telle quelle, en notant si le calcul du gradient était actif."""
+
+    def __init__(self):
+        super().__init__()
+        self.abandon = nn.Dropout(0.5)
+        self.gradient_actif = []
+
+    def forward(self, x):
+        self.gradient_actif.append(torch.is_grad_enabled())
+        return self.abandon(x)
+
+
+def tests_evaluer(evaluer):
+    x = torch.tensor([[2., 0.], [0., 2.], [2., 0.], [0., 2.]])
+    y = torch.tensor([0, 1, 1, 1])                   # le score le plus haut donne 0, 1, 0, 1 : 3 bons sur 4
+    chargeur = torch.utils.data.DataLoader(torch.utils.data.TensorDataset(x, y), batch_size=3)
+
+    def valeur():
+        a = evaluer(_Espion(), chargeur)
+        assert isinstance(a, float), f"la fonction doit renvoyer un nombre Python, obtenu {type(a).__name__}"
+        assert abs(a - 0.75) < 1e-6, f"3 bonnes réponses sur 4 : attendu 0.75, obtenu {a}"
+
+    def mode_evaluation():
+        m = _Espion()
+        m.train()
+        resultats = {evaluer(m, chargeur) for _ in range(10)}
+        assert not m.training and resultats == {0.75}, \
+            "appelez modele.eval() : sinon le dropout reste actif et le score change d'un appel à l'autre"
+
+    def sans_gradient():
+        m = _Espion()
+        evaluer(m, chargeur)
+        assert m.gradient_actif and not any(m.gradient_actif), \
+            "faites les prédictions dans un bloc with torch.no_grad() : inutile de garder de quoi calculer des gradients"
+
+    return [("taux de bonnes réponses", valeur), ("mode évaluation", mode_evaluation), ("sans gradient", sans_gradient)]
+
+
+# ---------------------------------------------------------------- Mini-TP, TODO 6
+def tests_sauvegarde(sauver, recharger, Classifieur, dossier):
+    def memes_predictions():
+        torch.manual_seed(0)
+        m = Classifieur()
+        chemin = dossier / "essai_sauvegarde.pt"
+        sauver(m, chemin)
+        m2 = recharger(chemin)
+        x = torch.randn(5, 64)
+        with torch.no_grad():
+            assert torch.allclose(m(x), m2(x), atol=1e-6), "le modèle rechargé ne donne pas les mêmes sorties"
+
+    def state_dict():
+        m = Classifieur()
+        chemin = dossier / "essai_sauvegarde.pt"
+        sauver(m, chemin)
+        contenu = torch.load(chemin)
+        assert isinstance(contenu, dict), \
+            "sauvegardez modele.state_dict() (les poids seuls), pas le modèle entier"
+
+    def mode_evaluation():
+        m = Classifieur()
+        chemin = dossier / "essai_sauvegarde.pt"
+        sauver(m, chemin)
+        assert not recharger(chemin).training, "un modèle rechargé pour prédire doit être en mode évaluation (.eval())"
+
+    return [("mêmes prédictions après rechargement", memes_predictions), ("les poids seuls (state_dict)", state_dict),
+            ("mode évaluation", mode_evaluation)]

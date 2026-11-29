@@ -145,8 +145,9 @@ Les dossiers `donnees/`, `cache/`, `sorties/` et les poids téléchargés dans `
 ## Organisation du dépôt
 
 ```
-tp1_vision.py ... tp6_industrialisation.py   les TD, à compléter, mis en ligne un par un (le Jour 5 compte deux fichiers :
-                                            tp5a_graphes.py le matin, tp5b_renforcement.py l'après-midi)
+tp1_vision.py ... tp6_industrialisation.py   les TD, à compléter, mis en ligne un par un (le Jour 5 compte trois fichiers :
+                                            tp5_git_python_pytorch.py en ouverture, tp5a_graphes.py le matin,
+                                            tp5b_renforcement.py l'après-midi)
 outils/                                     code fourni (chargement, affichage, tests) : ne pas modifier
 cours/                                      diapositives de chaque jour (PDF), mises en ligne avec le TD, et sujet du projet
 recuperer_td.py                             récupère le TD suivant (uv run python recuperer_td.py)

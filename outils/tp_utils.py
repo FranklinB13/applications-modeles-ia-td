@@ -1308,3 +1308,143 @@ def charger_ppo(chemin):
     from stable_baselines3 import PPO
 
     return PPO.load(str(chemin), device="cpu")
+
+# --------------------------------------------------------------------------
+# Schémas Git du mini-TP du Jour 5
+# --------------------------------------------------------------------------
+def _mpl():
+    import matplotlib.pyplot as plt
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+
+    return plt, FancyArrowPatch, FancyBboxPatch
+
+
+_BLEU, _VERT, _ORANGE, _GRIS, _ENCRE = "#2f6db3", "#2e8b57", "#d9822b", "#8a8f98", "#22252a"
+
+
+def _boite(ax, x, y, l, h, titre, sous_titre="", couleur=_BLEU):
+    plt, FancyArrowPatch, FancyBboxPatch = _mpl()
+    ax.add_patch(FancyBboxPatch((x, y), l, h, boxstyle="round,pad=0.02,rounding_size=0.08",
+                                facecolor="white", edgecolor=couleur, linewidth=2))
+    ax.text(x + l / 2, y + h * (0.62 if sous_titre else 0.5), titre, ha="center", va="center",
+            fontsize=11, color=_ENCRE, weight="bold")
+    if sous_titre:
+        ax.text(x + l / 2, y + h * 0.3, sous_titre, ha="center", va="center", fontsize=9, color=_GRIS)
+
+
+def _fleche(ax, depart, arrivee, texte, couleur=_ENCRE, courbe=0.0, decalage=(0, 0.12), taille=10):
+    plt, FancyArrowPatch, FancyBboxPatch = _mpl()
+    ax.add_patch(FancyArrowPatch(depart, arrivee, arrowstyle="-|>", mutation_scale=16, linewidth=1.8,
+                                 color=couleur, connectionstyle=f"arc3,rad={courbe}", shrinkA=4, shrinkB=4))
+    mx, my = (depart[0] + arrivee[0]) / 2 + decalage[0], (depart[1] + arrivee[1]) / 2 + decalage[1]
+    ax.text(mx, my, texte, ha="center", va="center", fontsize=taille, color=couleur, family="monospace",
+            bbox=dict(facecolor="white", edgecolor="none", pad=1.5))
+
+
+def _toile(l, h, largeur_pouces):
+    plt, FancyArrowPatch, FancyBboxPatch = _mpl()
+    fig, ax = plt.subplots(figsize=(largeur_pouces, largeur_pouces * h / l))
+    ax.set_xlim(0, l)
+    ax.set_ylim(0, h)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    return fig, ax
+
+
+def schema_zones_git():
+    """Les trois zones de Git sur un ordinateur, et le dépôt GitHub."""
+    plt, FancyArrowPatch, FancyBboxPatch = _mpl()
+    fig, ax = _toile(13, 4.4, 10)
+    ax.add_patch(FancyBboxPatch((0.2, 0.25), 9.4, 2.9, boxstyle="round,pad=0.02,rounding_size=0.1",
+                                facecolor="#f4f6f9", edgecolor=_GRIS, linewidth=1, linestyle="--"))
+    ax.text(0.45, 2.95, "votre ordinateur", fontsize=9, color=_GRIS, va="center")
+    _boite(ax, 0.5, 0.6, 2.4, 1.6, "dossier", "les fichiers\nque vous modifiez")
+    _boite(ax, 3.8, 0.6, 2.4, 1.6, "préparation", "ce qui partira\nau prochain commit")
+    _boite(ax, 7.1, 0.6, 2.3, 1.6, "dépôt local", "l'historique\n(.git)")
+    _boite(ax, 10.4, 0.6, 2.4, 1.6, "GitHub", "le dépôt du groupe", couleur=_VERT)
+    _fleche(ax, (2.9, 1.4), (3.8, 1.4), "add", decalage=(0, 0.32), taille=9)
+    _fleche(ax, (6.2, 1.4), (7.1, 1.4), "commit", decalage=(0, 0.32), taille=9)
+    _fleche(ax, (9.4, 1.4), (10.4, 1.4), "push", couleur=_VERT, decalage=(0, 0.32), taille=9)
+    _fleche(ax, (11.6, 2.2), (1.7, 2.2), "pull  (et clone, la première fois)", couleur=_ORANGE, courbe=0.2,
+            decalage=(0, 1.2))
+    fig.tight_layout()
+    return fig
+
+
+def _commit(ax, x, y, nom, couleur=_BLEU, plein=True):
+    plt, FancyArrowPatch, FancyBboxPatch = _mpl()
+    ax.add_patch(plt.Circle((x, y), 0.28, facecolor=couleur if plein else "white", edgecolor=couleur, linewidth=2,
+                            zorder=3))
+    ax.text(x, y, nom, ha="center", va="center", fontsize=10, color="white" if plein else couleur, weight="bold",
+            zorder=4)
+
+
+def _trait(ax, a, b, couleur=_GRIS):
+    plt, FancyArrowPatch, FancyBboxPatch = _mpl()
+    ax.plot([a[0], b[0]], [a[1], b[1]], color=couleur, linewidth=2, zorder=1)
+
+
+def schema_push_refuse():
+    """Pourquoi le second push est refusé, et ce que fait git pull."""
+    plt, FancyArrowPatch, FancyBboxPatch = _mpl()
+    fig, axes = plt.subplots(1, 2, figsize=(11, 3.6))
+    for ax in axes:
+        ax.set_xlim(0, 6)
+        ax.set_ylim(0, 4)
+        ax.set_aspect("equal")
+        ax.axis("off")
+    a, b = axes
+    a.set_title("A a poussé son commit A1, B veut pousser B1", fontsize=10, color=_ENCRE)
+    a.text(0.1, 3.1, "GitHub", fontsize=10, color=_VERT, weight="bold", va="center")
+    _trait(a, (1.6, 3.1), (2.8, 3.1))
+    _commit(a, 1.6, 3.1, "C0", _GRIS)
+    _commit(a, 2.8, 3.1, "A1", _VERT)
+    a.text(0.1, 1.2, "chez B", fontsize=10, color=_BLEU, weight="bold", va="center")
+    _trait(a, (1.6, 1.2), (2.8, 1.2))
+    _commit(a, 1.6, 1.2, "C0", _GRIS)
+    _commit(a, 2.8, 1.2, "B1", _BLEU)
+    a.add_patch(FancyArrowPatch((3.15, 1.4), (3.7, 2.85), arrowstyle="-|>", mutation_scale=16, color="#c0392b",
+                                linewidth=1.8, linestyle="--"))
+    a.text(3.75, 1.75, "push refusé :\nGitHub a A1,\nB ne l'a pas", fontsize=9, color="#c0392b", va="center")
+    b.set_title("git pull : B récupère A1 et fusionne (commit M), puis git push", fontsize=10, color=_ENCRE)
+    b.text(0.1, 2.0, "chez B", fontsize=10, color=_BLEU, weight="bold", va="center")
+    _trait(b, (1.4, 2.0), (2.6, 3.0))
+    _trait(b, (1.4, 2.0), (2.6, 1.0))
+    _trait(b, (2.6, 3.0), (3.9, 2.0))
+    _trait(b, (2.6, 1.0), (3.9, 2.0))
+    _commit(b, 1.4, 2.0, "C0", _GRIS)
+    _commit(b, 2.6, 3.0, "A1", _VERT)
+    _commit(b, 2.6, 1.0, "B1", _BLEU)
+    _commit(b, 3.9, 2.0, "M", _ORANGE)
+    b.add_patch(FancyArrowPatch((4.3, 2.0), (5.3, 2.0), arrowstyle="-|>", mutation_scale=16, color=_VERT,
+                                linewidth=1.8))
+    b.text(4.8, 2.35, "push", fontsize=10, color=_VERT, ha="center", family="monospace")
+    b.text(4.8, 1.45, "accepté", fontsize=9, color=_VERT, ha="center")
+    fig.tight_layout()
+    return fig
+
+
+def schema_branche():
+    """Une branche, une pull request, une fusion."""
+    plt, FancyArrowPatch, FancyBboxPatch = _mpl()
+    fig, ax = _toile(11, 3.6, 10)
+    ax.text(0.1, 2.6, "main", fontsize=10, color=_GRIS, weight="bold", va="center")
+    ax.text(0.1, 1.0, "mini-tp-lea", fontsize=10, color=_BLEU, weight="bold", va="center")
+    _trait(ax, (2.0, 2.6), (8.6, 2.6))
+    _trait(ax, (3.2, 2.6), (4.4, 1.0), _BLEU)
+    _trait(ax, (4.4, 1.0), (5.8, 1.0), _BLEU)
+    _trait(ax, (5.8, 1.0), (7.4, 2.6), _BLEU)
+    _commit(ax, 2.0, 2.6, "", _GRIS)
+    _commit(ax, 3.2, 2.6, "", _GRIS)
+    _commit(ax, 4.4, 1.0, "1", _BLEU)
+    _commit(ax, 5.8, 1.0, "2", _BLEU)
+    _commit(ax, 7.4, 2.6, "M", _ORANGE)
+    ax.text(3.0, 1.55, "git checkout -b", fontsize=9, color=_BLEU, family="monospace", ha="center")
+    ax.text(5.1, 0.35, "commits, puis git push -u origin mini-tp-lea", fontsize=9, color=_BLEU, family="monospace",
+            ha="center")
+    ax.text(8.95, 1.6, "sur GitHub :\npull request,\nrelecture par un\nautre membre,\nMerge", fontsize=9,
+            color=_ORANGE, va="center")
+    ax.annotate("", xy=(7.15, 2.35), xytext=(8.85, 1.6),
+                arrowprops=dict(arrowstyle="-|>", color=_ORANGE, linewidth=1.5))
+    fig.tight_layout()
+    return fig
