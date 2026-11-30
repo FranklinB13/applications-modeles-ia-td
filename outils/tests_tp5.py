@@ -203,10 +203,20 @@ def tests_formes(formes):
         "e": (images[:, None].shape, "images[:, None] : None insère un axe de taille 1 à cette place (le canal d'une image en niveaux de gris)"),
     }
 
+    def lire():
+        rep = formes()
+        if isinstance(rep, (tuple, list)) and len(rep) == 5:
+            rep = dict(zip("abcde", rep))       # cinq réponses dans l'ordre : acceptées aussi
+        assert isinstance(rep, dict), \
+            'renvoyez un dictionnaire, une forme par question : {"a": (...), "b": (...), "c": (...), "d": (...), "e": (...)}'
+        return rep
+
     def une(cle):
         def test():
-            donne = formes().get(cle)
+            donne = lire().get(cle)
             assert donne is not None, f"la réponse {cle}. manque dans le dictionnaire"
+            assert isinstance(donne, (tuple, list)), \
+                f"{donne!r} n'est pas un tuple : un tuple à un seul élément s'écrit avec une virgule, par exemple (5,)"
             assert tuple(donne) == attendus[cle][0], f"{tuple(donne)} n'est pas la bonne forme. Indice : {attendus[cle][1]}"
         return test
 
